@@ -137,11 +137,37 @@ export function effectiveBookmark(content: string): Bookmark | null {
 	return all.length > 0 ? all[all.length - 1] : null;
 }
 
-/** ノート本文から読書状態を判定する */
-export function computeState(content: string): ReadingState {
+/** 既定のメモの印（SPEC.md §13） */
+export const DEFAULT_MEMO_MARK = "✏️";
+
+const stripVS = (s: string) => s.replace(/\uFE0F/g, "");
+
+/**
+ * 行頭がメモの印（既定 ✏️）の行か。異体字セレクタ U+FE0F の有無は区別しない。
+ * 印が空文字なら常にfalse（メモ機能なし）。
+ */
+export function isMemoLine(line: string, mark: string = DEFAULT_MEMO_MARK): boolean {
+	const m = stripVS(mark).trim();
+	if (m === "") return false;
+	return stripVS(line).trimStart().startsWith(m);
+}
+
+/**
+ * ノート本文から読書状態を判定する。
+ * 栞より後ろが「空白」と「行頭がメモの印の行」だけなら既読（SPEC.md §1）。
+ * 栞と同じ行の後ろの文字は、印で始まっていても本文として数える。
+ */
+export function computeState(
+	content: string,
+	memoMark: string = DEFAULT_MEMO_MARK,
+): ReadingState {
 	const bm = effectiveBookmark(content);
 	if (!bm) return "unread";
-	return content.slice(bm.end).trim() === "" ? "read" : "reading";
+	const [sameLine, ...rest] = content.slice(bm.end).split("\n");
+	if (sameLine.trim() !== "") return "reading";
+	return rest.every((l) => l.trim() === "" || isMemoLine(l, memoMark))
+		? "read"
+		: "reading";
 }
 
 // ---------------------------------------------------------------------------

@@ -26,16 +26,21 @@ import {
 	TFile,
 } from "obsidian";
 import {
-	computeState,
+	DEFAULT_MEMO_MARK,
 	effectiveBookmark,
+	isMemoLine,
 	type ReadingState,
 } from "./core/parse";
+import { seiriLine, type SeiriKind } from "./core/memo";
 import {
+	addSeiriMark,
 	excludeFromTracking,
+	insertMemo,
 	markAsRead,
 	markAsUnread,
 	placeBookmarkAfter,
 } from "./commands";
+import { MemoModal, NotePicker } from "./memoUi";
 import { TargetStore } from "./targets";
 import { installExplorer } from "./explorer";
 import { installStateBar } from "./stateBar";
@@ -49,12 +54,27 @@ export interface ReadingTrackerSettings {
 	includeFolders: string[];
 	/** Exclude folders / files（Codexフェーズで使用） */
 	excludePaths: string[];
+	/** メモの印（SPEC §13。既読判定でも使う） */
+	memoMark: string;
+	/** メモを転記するか（SPEC §13） */
+	memoTransferEnabled: boolean;
+	/** 転記先のノート（Vaultルートからのパス） */
+	memoTransferPath: string;
+	/** 整理の印（SPEC §14） */
+	seiriMark: string;
+	/** たたむ語（SPEC §14） */
+	seiriFoldWord: string;
 }
 
 const DEFAULT_SETTINGS: ReadingTrackerSettings = {
 	token: "🔖",
 	includeFolders: [],
 	excludePaths: [],
+	memoMark: DEFAULT_MEMO_MARK,
+	memoTransferEnabled: false,
+	memoTransferPath: "読書メモ.md",
+	seiriMark: "整理",
+	seiriFoldWord: "たたむ",
 };
 
 export const STATE_LABEL: Record<ReadingState, string> = {
@@ -105,6 +125,16 @@ export default class ReadingTrackerPlugin extends Plugin {
 			} catch (e) {
 				console.error("[reading-tracker] divider failed", e);
 			}
+			// 行頭がメモの印の段落を「自分のメモ」の見た目にする（表示のみ。SPEC §13）
+			try {
+				const mark = this.memoMark();
+				const paragraphs = el.matches("p") ? [el] : Array.from(el.querySelectorAll<HTMLElement>("p"));
+				for (const p of paragraphs) {
+					if (isMemoLine(p.textContent ?? "", mark)) p.classList.add("shiori-memo");
+				}
+			} catch (e) {
+				console.error("[shiori] memo decoration failed", e);
+			}
 			// ホットキー「ここに栞」の位置特定用に登録（切断済みは随時掃除）
 			this.sections.push({ el, ctx });
 			if (this.sections.length > 2000) {
@@ -134,6 +164,12 @@ export default class ReadingTrackerPlugin extends Plugin {
 							.setIcon("bookmark")
 							.onClick(() => this.placeAt(file, line)),
 					);
+					menu.addItem((item) =>
+						item
+							.setTitle("ここにメモ")
+							.setIcon("pencil")
+							.onClick(() => this.openMemo(file, line)),
+					);
 					menu.showAtMouseEvent(evt);
 				} catch (e) {
 					// DOM拡張内の例外はコア機能へ伝播させない（SPEC §12）
@@ -155,6 +191,14 @@ export default class ReadingTrackerPlugin extends Plugin {
 							this.placeAt(file, editor.getCursor().line),
 						),
 				);
+				menu.addItem((item) =>
+					item
+						.setTitle("ここにメモ")
+						.setIcon("pencil")
+						.onClick(() =>
+							this.openMemo(file, editor.getCursor().line),
+						),
+				);
 			}),
 		);
 
@@ -169,27 +213,60 @@ export default class ReadingTrackerPlugin extends Plugin {
 					this.app.workspace.getActiveViewOfType(MarkdownView);
 				if (!view?.file) return false;
 				if (!checking) {
-					if (view.getMode() === "source") {
-						// 編集画面・ライブプレビュー: カーソル行の直後
-						void this.placeAt(
-							view.file,
-							view.editor.getCursor().line,
+					const line = this.currentLine(view);
+					if (line === null) {
+						new Notice(
+							"栞位置を特定できませんでした（少しスクロールして再試行）",
 						);
 					} else {
-						// Reading View: 画面に見えている最後のセクションの直後
-						const line = this.visibleBottomLine(view);
-						if (line === null) {
-							new Notice(
-								"栞位置を特定できませんでした（少しスクロールして再試行）",
-							);
-						} else {
-							void this.placeAt(view.file, line);
-						}
+						void this.placeAt(view.file, line);
 					}
 				}
 				return true;
 			},
 		});
+		this.addCommand({
+			id: "insert-memo-here",
+			name: "ここにメモ",
+			checkCallback: (checking) => {
+				const view =
+					this.app.workspace.getActiveViewOfType(MarkdownView);
+				if (!view?.file) return false;
+				if (!checking) {
+					const line = this.currentLine(view);
+					if (line === null) {
+						new Notice(
+							"メモの位置を特定できませんでした（少しスクロールして再試行）",
+						);
+					} else {
+						this.openMemo(view.file, line);
+					}
+				}
+				return true;
+			},
+		});
+		const seiriCommand = (id: string, name: string, kind: SeiriKind) =>
+			this.addCommand({
+				id,
+				name,
+				checkCallback: (checking) => {
+					const file = this.app.workspace.getActiveFile();
+					if (!file || file.extension !== "md") return false;
+					if (!checking) {
+						if (kind === "merge") {
+							new NotePicker(this.app, file, (target) =>
+								void this.writeSeiri(file, kind, target.basename),
+							).open();
+						} else {
+							void this.writeSeiri(file, kind);
+						}
+					}
+					return true;
+				},
+			});
+		seiriCommand("seiri-mark", "整理に出す", "plain");
+		seiriCommand("seiri-fold", "たたむ印を付ける", "fold");
+		seiriCommand("seiri-merge", "統合先を選んで整理に出す", "merge");
 		this.addCommand({
 			id: "jump-to-bookmark",
 			name: "栞へ移動",
@@ -263,6 +340,7 @@ export default class ReadingTrackerPlugin extends Plugin {
 				file,
 				afterLine,
 				this.settings.token,
+				this.memoMark(),
 			);
 			const base =
 				state === "read"
@@ -277,6 +355,68 @@ export default class ReadingTrackerPlugin extends Plugin {
 		} catch (e) {
 			console.error("[reading-tracker] placeAt failed", e);
 			new Notice("栞を置けませんでした（コンソール参照）");
+		}
+	}
+
+	/** メモの印（空に設定されていたら既定の ✏️） */
+	private memoMark(): string {
+		return this.settings.memoMark.trim() || DEFAULT_MEMO_MARK;
+	}
+
+	/**
+	 * 「ここ」の行: 編集画面・ライブプレビューはカーソル行、
+	 * Reading View は画面に見えている最後のセクションの末尾行。
+	 */
+	private currentLine(view: MarkdownView): number | null {
+		return view.getMode() === "source"
+			? view.editor.getCursor().line
+			: this.visibleBottomLine(view);
+	}
+
+	/** 「ここにメモ」: 入力欄を出し、確定したら差し込む（＋設定されていれば転記） */
+	private openMemo(file: TFile, afterLine: number) {
+		new MemoModal(this.app, async (text) => {
+			try {
+				const result = await insertMemo(this.app, file, afterLine, text, {
+					mark: this.memoMark(),
+					transferPath: this.settings.memoTransferEnabled
+						? this.settings.memoTransferPath
+						: null,
+				});
+				if (!result.inserted) return;
+				const tail =
+					result.transfer === "done"
+						? `\n${this.settings.memoTransferPath} にも写しました`
+						: result.transfer === "duplicate"
+							? "\n同じメモが転記先にあるため、転記は省きました"
+							: result.transfer === "failed"
+								? "\n※転記先への書き込みに失敗しました（コンソール参照）"
+								: "";
+				new Notice(`${this.memoMark()} メモを差し込みました${tail}`);
+			} catch (e) {
+				console.error("[shiori] insertMemo failed", e);
+				new Notice("メモを差し込めませんでした（コンソール参照）");
+			}
+		}).open();
+	}
+
+	/** 「整理の印」: 印の1行だけを書く。処理は実行しない（SPEC §14） */
+	private async writeSeiri(file: TFile, kind: SeiriKind, target?: string) {
+		try {
+			const line = seiriLine(kind, {
+				mark: this.settings.seiriMark,
+				foldWord: this.settings.seiriFoldWord,
+				target,
+			});
+			const written = await addSeiriMark(this.app, file, line, this.memoMark());
+			new Notice(
+				written
+					? `印を書きました: ${line}`
+					: `同じ印が既にあります: ${line}`,
+			);
+		} catch (e) {
+			console.error("[shiori] writeSeiri failed", e);
+			new Notice("印を書けませんでした（コンソール参照）");
 		}
 	}
 
@@ -427,6 +567,77 @@ class ReadingTrackerSettingTab extends PluginSettingTab {
 					}),
 			);
 
+		containerEl.createEl("h3", { text: "メモ" });
+		new Setting(containerEl)
+			.setName("メモの印")
+			.setDesc(
+				"「ここにメモ」が行頭に付ける印。行頭がこの印の行は自分のメモとして表示し、既読判定では本文に数えません。",
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder(DEFAULT_MEMO_MARK)
+					.setValue(this.plugin.settings.memoMark)
+					.onChange(async (v) => {
+						this.plugin.settings.memoMark = v.trim() || DEFAULT_MEMO_MARK;
+						await this.plugin.saveSettings();
+						this.plugin.targets.invalidateAll();
+					}),
+			);
+		new Setting(containerEl)
+			.setName("メモを転記する")
+			.setDesc(
+				"オンにすると、「ここにメモ」のたびに下のノートの末尾へ、日付・元ノートへのリンク・直前の文の引用つきで1項目を追記します。",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.memoTransferEnabled)
+					.onChange(async (v) => {
+						this.plugin.settings.memoTransferEnabled = v;
+						await this.plugin.saveSettings();
+					}),
+			);
+		new Setting(containerEl)
+			.setName("転記先のノート")
+			.setDesc("Vaultルートからのパス。無ければ作ります。")
+			.addText((text) =>
+				text
+					.setPlaceholder("読書メモ.md")
+					.setValue(this.plugin.settings.memoTransferPath)
+					.onChange(async (v) => {
+						this.plugin.settings.memoTransferPath = v.trim() || "読書メモ.md";
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		containerEl.createEl("h3", { text: "整理の印" });
+		new Setting(containerEl)
+			.setName("整理の印")
+			.setDesc(
+				"「整理に出す」が書く行の文字列。プラグインは印を書くだけで、統合・たたむ処理は実行しません。",
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder("整理")
+					.setValue(this.plugin.settings.seiriMark)
+					.onChange(async (v) => {
+						this.plugin.settings.seiriMark = v.trim() || "整理";
+						await this.plugin.saveSettings();
+					}),
+			);
+		new Setting(containerEl)
+			.setName("たたむ語")
+			.setDesc("「たたむ印を付ける」が印の後ろに書く語。")
+			.addText((text) =>
+				text
+					.setPlaceholder("たたむ")
+					.setValue(this.plugin.settings.seiriFoldWord)
+					.onChange(async (v) => {
+						this.plugin.settings.seiriFoldWord = v.trim() || "たたむ";
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		containerEl.createEl("h3", { text: "対象ノート" });
 		this.addPathEditor("Include folders", "対象にするフォルダ（Vaultルートからのパス）", "includeFolders");
 		this.addPathEditor("Exclude paths", "対象外にするフォルダまたはファイル", "excludePaths");
 

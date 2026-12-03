@@ -21,7 +21,9 @@ Obsidian用Reading Trackerプラグイン。仕様の正本は `SPEC.md`（変�
 ## 構成
 
 - `src/core/parse.ts` — 状態判定・栞移動の純粋関数（テスト済み・完成）
-- `src/commands.ts` — 書き込み操作の集約場所
+- `src/core/memo.ts` — ここにメモ・転記・整理の印の純粋関数（SPEC §13, §14）
+- `src/commands.ts` — 書き込み操作の集約場所（転記先ノートの作成・追記もここ）
+- `src/memoUi.ts` — メモの入力欄・統合先のノート選択（表示のみ）
 - `src/main.ts` — プラグイン本体（スパイク版: 右クリック「ここに栞」＋コマンド動作済み）
 - `tests/` — vitest。新機能の純粋ロジックはここにテストを足す
 - `styles.css` — 装飾用CSS（クラス名は定義済み）

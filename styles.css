@@ -45,3 +45,24 @@
 .reading-tracker-state.is-reading {
 	cursor: pointer;
 }
+
+/* 自分のメモ（行頭がメモの印の段落。Reading View） */
+.shiori-memo {
+	border-left: 3px solid var(--text-accent);
+	background: var(--background-secondary);
+	padding: 0.4em 0.8em;
+	border-radius: var(--radius-s);
+}
+
+/* 「ここにメモ」の入力欄 */
+.shiori-memo-input {
+	width: 100%;
+	resize: vertical;
+	font-size: var(--font-text-size);
+}
+.shiori-memo-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5em;
+	margin-top: 0.75em;
+}

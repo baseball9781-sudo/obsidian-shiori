@@ -4,6 +4,8 @@ import { computeState, type ReadingState } from "./core/parse";
 export interface TargetSettings {
 	includeFolders: string[];
 	excludePaths: string[];
+	/** メモの印（SPEC §1: 既読判定で無視する行頭の印） */
+	memoMark?: string;
 }
 
 const clean = (path: string) => path.replace(/^\/+|\/+$/g, "");
@@ -47,7 +49,7 @@ export class TargetStore {
 		if (!this.isTarget(file)) return null;
 		const hit = this.cache.get(file.path);
 		if (hit?.mtime === file.stat.mtime) return hit.state;
-		const state = computeState(await this.app.vault.cachedRead(file));
+		const state = computeState(await this.app.vault.cachedRead(file), this.settings().memoMark);
 		this.cache.set(file.path, { mtime: file.stat.mtime, state });
 		return state;
 	}

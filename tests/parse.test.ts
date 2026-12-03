@@ -8,6 +8,7 @@ import {
 	placeBookmarkAtEnd,
 	removeAllBookmarks,
 	removeEffectiveBookmark,
+	isMemoLine,
 } from "../src/core/parse";
 
 describe("computeState（SPEC §1）", () => {
@@ -172,5 +173,31 @@ describe("栞の移動・削除（SPEC §7）", () => {
 	it("placeBookmarkAtEnd: 空ノート", () => {
 		expect(placeBookmarkAtEnd("", "🔖")).toBe("🔖\n");
 		expect(computeState(placeBookmarkAtEnd("", "🔖"))).toBe("read");
+	});
+});
+
+// 2026-12-04 判定の意味を変更（SPEC §1「自分のメモは本文に数えない」）。
+// 理由: 行頭 ✏️ の行は読んだ本人のメモで、これから読む本文ではない。
+// 既読ノートにメモを差し込んでも ● のままにするため。
+describe("自分のメモは本文に数えない（SPEC §1）", () => {
+	it("栞より後ろが行頭✏️の行と空行だけ → read", () => {
+		expect(computeState("本文\n\n🔖\n\n✏️ メモ\n")).toBe("read");
+		expect(computeState("本文\n\n🔖\n✏️ a\n\n  ✏️ b\n")).toBe("read");
+	});
+	it("U+FE0F の有無を区別しない", () => {
+		expect(computeState("本文\n\n🔖\n\n\u270F メモ")).toBe("read");
+		expect(isMemoLine("\u270F\uFE0Fメモ", "\u270F")).toBe(true);
+	});
+	it("メモ以外の行が1行でもあれば reading（追記の挙動は変わらない）", () => {
+		expect(computeState("本文\n\n🔖\n\n✏️ メモ\n\n## 追加\n")).toBe("reading");
+		expect(computeState("本文\n\n🔖\n\n途中に✏️がある行")).toBe("reading");
+	});
+	it("栞と同じ行の後ろの文字は、✏️で始まっていても本文", () => {
+		expect(computeState("本文 🔖 ✏️ メモ")).toBe("reading");
+	});
+	it("印は引数で変えられ、空なら無視しない", () => {
+		expect(computeState("本文\n\n🔖\n\n、、メモ", "、、")).toBe("read");
+		expect(computeState("本文\n\n🔖\n\n✏️ メモ", "、、")).toBe("reading");
+		expect(computeState("本文\n\n🔖\n\n✏️ メモ", "")).toBe("reading");
 	});
 });

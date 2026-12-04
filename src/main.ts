@@ -29,6 +29,7 @@ import {
 	DEFAULT_MEMO_MARK,
 	effectiveBookmark,
 	isMemoLine,
+	primaryMemoMark,
 	type ReadingState,
 } from "./core/parse";
 import { seiriLine, type SeiriKind } from "./core/memo";
@@ -358,7 +359,7 @@ export default class ReadingTrackerPlugin extends Plugin {
 		}
 	}
 
-	/** メモの印（空に設定されていたら既定の ✏️） */
+	/** メモの印の設定値（空白区切りで複数。空に設定されていたら既定） */
 	private memoMark(): string {
 		return this.settings.memoMark.trim() || DEFAULT_MEMO_MARK;
 	}
@@ -392,7 +393,7 @@ export default class ReadingTrackerPlugin extends Plugin {
 							: result.transfer === "failed"
 								? "\n※転記先への書き込みに失敗しました（コンソール参照）"
 								: "";
-				new Notice(`${this.memoMark()} メモを差し込みました${tail}`);
+				new Notice(`${primaryMemoMark(this.memoMark())} メモを差し込みました${tail}`);
 			} catch (e) {
 				console.error("[shiori] insertMemo failed", e);
 				new Notice("メモを差し込めませんでした（コンソール参照）");
@@ -571,7 +572,7 @@ class ReadingTrackerSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("メモの印")
 			.setDesc(
-				"「ここにメモ」が行頭に付ける印。行頭がこの印の行は自分のメモとして表示し、既読判定では本文に数えません。",
+				"空白区切りで複数指定できます。行頭がどれかの印の行は自分のメモとして表示し、既読判定では本文に数えません。「ここにメモ」が付けるのは先頭の印です。",
 			)
 			.addText((text) =>
 				text

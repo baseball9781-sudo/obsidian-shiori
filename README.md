@@ -30,7 +30,7 @@ Everything else is derived from that. Delete the plugin's cache and nothing is l
   ```
   ~~~
 
-- **Memo in place**: "ここにメモ" (command or right-click) opens a small input box and inserts your memo right there as a line starting with `✏️` — no need to reopen the note in edit mode. Memo lines are styled as your own notes in Reading View and are **ignored by the read state**: a finished note stays ● even with memos after the bookmark. Works on mobile
+- **Memo in place**: "ここにメモ" (command or right-click) opens a small input box and inserts your memo right there as a line starting with `✏️` — no need to reopen the note in edit mode. Lines starting with `✏️`, `📝` or `✍️` (configurable) — typed by the command or by hand — are styled as your own notes in Reading View and are **ignored by the read state**: a finished note stays ● even with memos after the bookmark. Works on mobile
 - **Memo transfer** (optional, off by default): each memo is also appended to a note of your choice (e.g. `読書メモ.md`) as one checklist item with the date, a link back to the source note, and a quote of the preceding line — a running list of "memos I wrote while reading"
 
   ~~~

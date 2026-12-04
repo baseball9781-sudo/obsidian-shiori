@@ -9,6 +9,8 @@ import {
 	removeAllBookmarks,
 	removeEffectiveBookmark,
 	isMemoLine,
+	parseMemoMarks,
+	primaryMemoMark,
 } from "../src/core/parse";
 
 describe("computeState（SPEC §1）", () => {
@@ -194,6 +196,16 @@ describe("自分のメモは本文に数えない（SPEC §1）", () => {
 	});
 	it("栞と同じ行の後ろの文字は、✏️で始まっていても本文", () => {
 		expect(computeState("本文 🔖 ✏️ メモ")).toBe("reading");
+	});
+	it("既定で 📝 ✍️ の行もメモ（U+FE0F・空白なしも）", () => {
+		expect(computeState("本文\n\n🔖\n\n📝 メモ\n✍️メモ\n\u270Dメモ")).toBe("read");
+		expect(isMemoLine("✏️データセンターを地下に作る。")).toBe(true);
+	});
+	it("複数の印の設定（空白・カンマ区切り）", () => {
+		expect(parseMemoMarks("✏️ 📝,✍️")).toEqual(["✏️", "📝", "✍️"]);
+		expect(primaryMemoMark("📝 ✏️")).toBe("📝");
+		expect(primaryMemoMark("  ")).toBe("✏️");
+		expect(computeState("本文\n\n🔖\n\n📝 メモ", "✏️")).toBe("reading");
 	});
 	it("印は引数で変えられ、空なら無視しない", () => {
 		expect(computeState("本文\n\n🔖\n\n、、メモ", "、、")).toBe("read");

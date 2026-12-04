@@ -8,12 +8,16 @@ import {
 	effectiveBookmark,
 	frontmatterRange,
 	isMemoLine,
+	primaryMemoMark,
 } from "./parse";
 
 const BOOKMARK_ONLY_RE = /^\s*(%%🔖%%|🔖)\s*$/u;
 const QUOTE_MAX = 120;
 
-/** 入力文を、行頭に印を付けたメモ行の配列にする。空行は捨てる。本文は変えない */
+/**
+ * 入力文を、行頭に印を付けたメモ行の配列にする。空行は捨てる。本文は変えない。
+ * 付ける印は設定の先頭。既にどれかの印で始まる行はそのまま。
+ */
 export function formatMemoLines(
 	text: string,
 	mark: string = DEFAULT_MEMO_MARK,
@@ -22,7 +26,7 @@ export function formatMemoLines(
 		.split(/\r?\n/)
 		.map((l) => l.trim())
 		.filter((l) => l !== "")
-		.map((l) => (isMemoLine(l, mark) ? l : `${mark} ${l}`));
+		.map((l) => (isMemoLine(l, mark) ? l : `${primaryMemoMark(mark)} ${l}`));
 }
 
 /** afterLine を、差し込んでよい行（frontmatterの外・範囲内）に丸める */

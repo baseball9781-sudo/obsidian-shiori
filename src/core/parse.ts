@@ -137,19 +137,34 @@ export function effectiveBookmark(content: string): Bookmark | null {
 	return all.length > 0 ? all[all.length - 1] : null;
 }
 
-/** 既定のメモの印（SPEC.md §13） */
-export const DEFAULT_MEMO_MARK = "✏️";
+/** 既定のメモの印（SPEC.md §13）。空白またはカンマ区切りで複数。先頭が「ここにメモ」で書く印 */
+export const DEFAULT_MEMO_MARK = "✏️ 📝 ✍️";
 
 const stripVS = (s: string) => s.replace(/\uFE0F/g, "");
 
+/** 設定値をメモの印の配列にする（空白・カンマ区切り。異体字セレクタは除く） */
+export function parseMemoMarks(setting: string = DEFAULT_MEMO_MARK): string[] {
+	return setting
+		.split(/[\s,，]+/)
+		.map((m) => m.trim())
+		.filter((m) => m !== "");
+}
+
+/** 「ここにメモ」で書く印（設定の先頭）。設定が空なら既定の先頭 */
+export function primaryMemoMark(setting: string = DEFAULT_MEMO_MARK): string {
+	return parseMemoMarks(setting)[0] ?? parseMemoMarks(DEFAULT_MEMO_MARK)[0];
+}
+
 /**
- * 行頭がメモの印（既定 ✏️）の行か。異体字セレクタ U+FE0F の有無は区別しない。
- * 印が空文字なら常にfalse（メモ機能なし）。
+ * 行頭がメモの印（既定 ✏️ 📝 ✍️ のどれか）の行か。
+ * 異体字セレクタ U+FE0F の有無は区別しない。印が空なら常にfalse。
  */
-export function isMemoLine(line: string, mark: string = DEFAULT_MEMO_MARK): boolean {
-	const m = stripVS(mark).trim();
-	if (m === "") return false;
-	return stripVS(line).trimStart().startsWith(m);
+export function isMemoLine(line: string, marks: string = DEFAULT_MEMO_MARK): boolean {
+	const head = stripVS(line).trimStart();
+	return parseMemoMarks(marks).some((m) => {
+		const k = stripVS(m);
+		return k !== "" && head.startsWith(k);
+	});
 }
 
 /**

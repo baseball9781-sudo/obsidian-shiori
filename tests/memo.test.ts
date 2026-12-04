@@ -22,6 +22,12 @@ describe("formatMemoLines（SPEC §13）", () => {
 	it("印は設定で変えられる", () => {
 		expect(formatMemoLines("あ", "、、")).toEqual(["、、 あ"]);
 	});
+	it("📝 ✍️ で始まる行も二重に付けない", () => {
+		expect(formatMemoLines("📝 済み\n✍️済み")).toEqual(["📝 済み", "✍️済み"]);
+	});
+	it("複数の印を設定したら先頭を付ける", () => {
+		expect(formatMemoLines("あ", "📝 ✏️")).toEqual(["📝 あ"]);
+	});
 	it("空の入力は空配列", () => {
 		expect(formatMemoLines(" \n ")).toEqual([]);
 	});

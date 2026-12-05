@@ -31,14 +31,14 @@ Everything else is derived from that. Delete the plugin's cache and nothing is l
   ~~~
 
 - **Memo in place**: "ここにメモ" (command or right-click) opens a small input box and inserts your memo right there as a line starting with `✏️` — no need to reopen the note in edit mode. Lines starting with `✏️`, `📝` or `✍️` (configurable) — typed by the command or by hand — are styled as your own notes in Reading View and are **ignored by the read state**: a finished note stays ● even with memos after the bookmark. Works on mobile
-- **Memo transfer** (optional, off by default): each memo is also appended to a note of your choice (e.g. `読書メモ.md`) as one checklist item with the date, a link back to the source note, and a quote of the preceding line — a running list of "memos I wrote while reading"
+- **Memo transfer** (optional, off by default): each memo is also appended to a note of your choice (e.g. `読書メモ.md`) as one list item with the date, a link back to the source note, and a quote of the preceding line — a running list of "memos I wrote while reading"
 
   ~~~
-  - [ ] 2026-12-04 [[Source note]] ✏️ Thiel argued the opposite
+  - 2026-12-04 [[Source note]] ✏️ Thiel argued the opposite
     > the sentence right before the memo
   ~~~
 
-- **Tidy-up marks**: commands that write a one-line mark at the end of a note — `整理`, `整理 たたむ`, or `整理 [[other note]]` (with a note picker) — for an external process (e.g. an AI job) to pick up later. The plugin only writes the mark; it never merges or folds anything itself. All mark strings are configurable
+- **Tidy-up marks**: commands that write a one-line mark at the end of a note — `🧹`, `🧹 たたむ`, or `🧹 [[other note]]` (with a note picker) — for an external process (e.g. an AI job) to pick up later. The plugin only writes the mark; it never merges or folds anything itself. All mark strings are configurable
 - **Scoping**: include/exclude folders in settings, override per note with `reading-track: true|false` frontmatter
 - **Bulk operations**: mark a whole folder read/unread (with a confirmation dialog)
 - **AI-friendly**: appends after the bookmark automatically turn ● into ◐; the plugin never writes to your notes except when you explicitly use its commands
@@ -53,11 +53,14 @@ Everything else is derived from that. Delete the plugin's cache and nothing is l
 | 未読に戻す (Mark as unread) | Remove bookmarks |
 | 対象外にする (Exclude) | Add `reading-track: false` to frontmatter |
 | ここにメモ (Memo here) | Input box → inserts `✏️` memo line(s). Editor: after cursor line. Reading View: after last visible paragraph. Also in the right-click menu |
-| 整理に出す (Mark for tidy-up) | Write a `整理` line at the end of the note (before the bookmark if the note is read) |
-| たたむ印を付ける (Mark to fold) | Write a `整理 たたむ` line |
-| 統合先を選んで整理に出す (Mark to merge into…) | Pick a note, then write a `整理 [[that note]]` line |
+| 整理に出す (Mark for tidy-up) | Write a `🧹` line at the end of the note (before the bookmark if the note is read) |
+| たたむ印を付ける (Mark to fold) | Write a `🧹 たたむ` line |
+| 統合先を選んで整理に出す (Mark to merge into…) | Pick a note, then write a `🧹 [[that note]]` line |
 
 ## Install
+
+If you used the earlier test build named **Reading Tracker**, turn it off first — running both registers the `reading` code block twice.
+
 
 Not yet in the community plugin directory. Until then:
 

@@ -74,7 +74,7 @@ const DEFAULT_SETTINGS: ReadingTrackerSettings = {
 	memoMark: DEFAULT_MEMO_MARK,
 	memoTransferEnabled: false,
 	memoTransferPath: "読書メモ.md",
-	seiriMark: "整理",
+	seiriMark: "🧹",
 	seiriFoldWord: "たたむ",
 };
 
@@ -100,7 +100,23 @@ export default class ReadingTrackerPlugin extends Plugin {
 		this.addSettingTab(new ReadingTrackerSettingTab(this.app, this));
 		installExplorer(this, this.app, this.targets);
 		installStateBar(this, this.app, this.targets, (view) => this.jumpToBookmark(view));
-		installReadingQuery(this, this.app, this.targets);
+		// 旧名 Reading Tracker（id: reading-tracker）が有効だと、同じ "reading"
+		// コードブロックの二重登録で読み込みが落ちる。落とさずに知らせる。
+		const legacyOn = (this.app as unknown as {
+			plugins?: { enabledPlugins?: Set<string> };
+		}).plugins?.enabledPlugins?.has("reading-tracker");
+		if (legacyOn) {
+			new Notice(
+				"Shiori: 旧版の Reading Tracker が有効です。設定 → コミュニティプラグイン で Reading Tracker をオフにしてください（同じ機能が二重に動きます）。",
+				15000,
+			);
+		}
+		try {
+			installReadingQuery(this, this.app, this.targets);
+		} catch (e) {
+			// readingコードブロックが使えなくても、栞・メモ・コマンドは動かす
+			console.error("[shiori] reading query registration failed", e);
+		}
 
 		// --- 山場: Reading Viewの右クリック「ここに栞」 -------------------
 		// 各レンダリング済みセクションにcontextmenuを付け、クリック時に
@@ -618,10 +634,10 @@ class ReadingTrackerSettingTab extends PluginSettingTab {
 			)
 			.addText((text) =>
 				text
-					.setPlaceholder("整理")
+					.setPlaceholder("🧹")
 					.setValue(this.plugin.settings.seiriMark)
 					.onChange(async (v) => {
-						this.plugin.settings.seiriMark = v.trim() || "整理";
+						this.plugin.settings.seiriMark = v.trim() || "🧹";
 						await this.plugin.saveSettings();
 					}),
 			);

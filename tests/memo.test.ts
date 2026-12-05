@@ -94,13 +94,13 @@ describe("転記（SPEC §13）", () => {
 	});
 	it("1項目の形", () => {
 		expect(entry).toBe(
-			"- [ ] 2026-12-04 [[競争の概論]] ✏️ 一行目\n  ✏️ 二行目\n  > 直前の文",
+			"- 2026-12-04 [[競争の概論]] ✏️ 一行目\n  ✏️ 二行目\n  > 直前の文",
 		);
 	});
 	it("引用が無ければ引用行は無い", () => {
 		expect(
 			formatTransferEntry({ date: "2026-12-04", title: "t", memoLines: ["✏️ a"], quote: null }),
-		).toBe("- [ ] 2026-12-04 [[t]] ✏️ a");
+		).toBe("- 2026-12-04 [[t]] ✏️ a");
 	});
 	it("末尾に追記する", () => {
 		expect(appendTransferEntry("# 読書メモ\n\n- [x] 古い\n\n", entry)).toBe(
@@ -108,11 +108,18 @@ describe("転記（SPEC §13）", () => {
 		);
 		expect(appendTransferEntry("", entry)).toBe(`${entry}\n`);
 	});
-	it("同じ1行目が既にあれば二重に写さない（処理済み・行末に結果が足されていても）", () => {
+	it("同じ1行目が既にあれば二重に写さない（行末に何か足されていても）", () => {
 		const once = appendTransferEntry(transferTemplate(), entry);
 		expect(appendTransferEntry(once, entry)).toBe(once);
-		const done = once.replace("- [ ] 2026-12-04 [[競争の概論]] ✏️ 一行目", "- [x] 2026-12-04 [[競争の概論]] ✏️ 一行目 → そのまま");
-		expect(appendTransferEntry(done, entry)).toBe(done);
+		const noted = once.replace("[[競争の概論]] ✏️ 一行目", "[[競争の概論]] ✏️ 一行目 → [[別]]");
+		expect(appendTransferEntry(noted, entry)).toBe(noted);
+	});
+	it("旧形式（- [ ] / - [x]）の項目も同じものとみなす", () => {
+		const old = "# 読書メモ\n- [x] 2026-12-04 [[競争の概論]] ✏️ 一行目 → そのまま\n";
+		expect(appendTransferEntry(old, entry)).toBe(old);
+	});
+	it("タスクのチェックボックスにならない", () => {
+		expect(entry.startsWith("- [")).toBe(false);
 	});
 	it("雛形はfrontmatterのtagsと見出しを持つ", () => {
 		const t = transferTemplate();
@@ -122,13 +129,14 @@ describe("転記（SPEC §13）", () => {
 
 describe("整理の印（SPEC §14）", () => {
 	it("3種類の行", () => {
-		expect(seiriLine("plain")).toBe("整理");
-		expect(seiriLine("fold")).toBe("整理 たたむ");
-		expect(seiriLine("merge", { target: "相手" })).toBe("整理 [[相手]]");
+		expect(seiriLine("plain")).toBe("🧹");
+		expect(seiriLine("fold")).toBe("🧹 たたむ");
+		expect(seiriLine("merge", { target: "相手" })).toBe("🧹 [[相手]]");
 	});
 	it("文字列は設定で変えられる（空なら既定）", () => {
 		expect(seiriLine("fold", { mark: "TODO整理", foldWord: "fold" })).toBe("TODO整理 fold");
-		expect(seiriLine("plain", { mark: " " })).toBe("整理");
+		expect(seiriLine("plain", { mark: " " })).toBe("🧹");
+		expect(seiriLine("plain", { mark: "整理" })).toBe("整理");
 	});
 	it("栞が無ければ本文の末尾に書く", () => {
 		expect(insertSeiriLine("本文\n", "整理")).toBe("本文\n\n整理\n");

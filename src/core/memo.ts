@@ -106,7 +106,7 @@ export interface TransferEntry {
 /** 転記の1項目（SPEC.md §13）。メモが空なら空文字 */
 export function formatTransferEntry(e: TransferEntry): string {
 	if (e.memoLines.length === 0) return "";
-	const out = [`- [ ] ${e.date} [[${e.title}]] ${e.memoLines[0]}`];
+	const out = [`- ${e.date} [[${e.title}]] ${e.memoLines[0]}`];
 	for (const l of e.memoLines.slice(1)) out.push(`  ${l}`);
 	if (e.quote) out.push(`  > ${e.quote}`);
 	return out.join("\n");
@@ -120,22 +120,25 @@ export function transferTemplate(): string {
 		"---",
 		"# 読書メモ",
 		"",
-		"ノートを読みながら「ここにメモ」で書いたメモの控え。1項目が1つのメモで、どのノートのどこで書いたかが分かる。`- [ ]` は未処理。",
+		"ノートを読みながら「ここにメモ」で書いたメモの控え。1項目が1つのメモで、どのノートのどこで書いたかが分かる。",
 		"",
 	].join("\n");
 }
 
+/** 項目の1行目から行頭の「- 」「- [ ] 」「- [x] 」を外す（旧形式の項目とも比べるため） */
+const entryCore = (line: string) => line.replace(/^- (\[.\] )?/, "");
+
 /**
  * 転記先の本文の末尾に1項目を足す。
  * 同じ1行目（日付・ノート・メモ1行目）が既にあれば、二重に写さずそのまま返す。
+ * 旧形式（`- [ ] …`）の項目や、行末に何か書き足された項目も同じものとみなす。
  */
 export function appendTransferEntry(existing: string, entry: string): string {
 	if (entry === "") return existing;
-	const head = entry.split("\n")[0];
-	const core = head.replace(/^- \[.\] /, "");
+	const core = entryCore(entry.split("\n")[0]);
 	const dup = existing
 		.split("\n")
-		.some((l) => /^- \[.\] /.test(l) && l.replace(/^- \[.\] /, "").startsWith(core));
+		.some((l) => l.startsWith("- ") && entryCore(l).startsWith(core));
 	if (dup) return existing;
 	const base = existing.replace(/\s+$/, "");
 	return base === "" ? `${entry}\n` : `${base}\n${entry}\n`;
@@ -148,7 +151,7 @@ export function seiriLine(
 	kind: SeiriKind,
 	opts: { mark?: string; foldWord?: string; target?: string } = {},
 ): string {
-	const mark = (opts.mark ?? "").trim() || "整理";
+	const mark = (opts.mark ?? "").trim() || "🧹";
 	if (kind === "fold") return `${mark} ${(opts.foldWord ?? "").trim() || "たたむ"}`;
 	if (kind === "merge") return `${mark} [[${opts.target ?? ""}]]`;
 	return mark;

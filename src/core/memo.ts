@@ -120,7 +120,7 @@ export function transferTemplate(): string {
 		"---",
 		"# 読書メモ",
 		"",
-		"ノートを読みながら「ここにメモ」で書いたメモの控え。1項目が1つのメモで、どのノートのどこで書いたかが分かる。",
+		"ノートを読みながら「ここにメモ」で書いたメモの控え。1項目が1つのメモで、どのノートのどこで書いたかが分かる（新しいものを上へ）。",
 		"",
 	].join("\n");
 }
@@ -129,17 +129,22 @@ export function transferTemplate(): string {
 const entryCore = (line: string) => line.replace(/^- (\[.\] )?/, "");
 
 /**
- * 転記先の本文の末尾に1項目を足す。
+ * 転記先に1項目を足す。新しいものが上に来るよう、最初の項目（行頭が「- 」の最初の行）の直前に入れる。
+ * 項目が1つも無ければ本文の末尾に足す。
  * 同じ1行目（日付・ノート・メモ1行目）が既にあれば、二重に写さずそのまま返す。
  * 旧形式（`- [ ] …`）の項目や、行末に何か書き足された項目も同じものとみなす。
  */
-export function appendTransferEntry(existing: string, entry: string): string {
+export function addTransferEntry(existing: string, entry: string): string {
 	if (entry === "") return existing;
 	const core = entryCore(entry.split("\n")[0]);
-	const dup = existing
-		.split("\n")
-		.some((l) => l.startsWith("- ") && entryCore(l).startsWith(core));
+	const lines = existing.split("\n");
+	const dup = lines.some((l) => l.startsWith("- ") && entryCore(l).startsWith(core));
 	if (dup) return existing;
+	const first = lines.findIndex((l) => l.startsWith("- "));
+	if (first >= 0) {
+		lines.splice(first, 0, ...entry.split("\n"));
+		return lines.join("\n");
+	}
 	const base = existing.replace(/\s+$/, "");
 	return base === "" ? `${entry}\n` : `${base}\n${entry}\n`;
 }

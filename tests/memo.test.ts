@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeState } from "../src/core/parse";
 import {
-	appendTransferEntry,
+	addTransferEntry,
 	formatMemoLines,
 	formatTransferEntry,
 	insertMemoAfterLine,
@@ -102,21 +102,33 @@ describe("転記（SPEC §13）", () => {
 			formatTransferEntry({ date: "2026-12-04", title: "t", memoLines: ["✏️ a"], quote: null }),
 		).toBe("- 2026-12-04 [[t]] ✏️ a");
 	});
-	it("末尾に追記する", () => {
-		expect(appendTransferEntry("# 読書メモ\n\n- [x] 古い\n\n", entry)).toBe(
-			`# 読書メモ\n\n- [x] 古い\n${entry}\n`,
+	it("最初の項目の直前に入れる（新しいものを上へ）。字下げの続きも一緒に", () => {
+		const prev = "# 読書メモ\n\n説明\n\n- 2026-12-01 [[古い]] ✏️ a\n  > 引用\n- 2026-11-30 [[もっと古い]] ✏️ b\n";
+		expect(addTransferEntry(prev, entry)).toBe(
+			`# 読書メモ\n\n説明\n\n${entry}\n- 2026-12-01 [[古い]] ✏️ a\n  > 引用\n- 2026-11-30 [[もっと古い]] ✏️ b\n`,
 		);
-		expect(appendTransferEntry("", entry)).toBe(`${entry}\n`);
+	});
+	it("項目が無ければ末尾に足す", () => {
+		expect(addTransferEntry("# 読書メモ\n\n説明\n\n", entry)).toBe(
+			`# 読書メモ\n\n説明\n${entry}\n`,
+		);
+		expect(addTransferEntry("", entry)).toBe(`${entry}\n`);
+	});
+	it("雛形に足すと説明文の後ろに入る", () => {
+		expect(addTransferEntry(transferTemplate(), entry)).toBe(
+			`${transferTemplate().replace(/\s+$/, "")}\n${entry}\n`,
+		);
+		expect(transferTemplate()).toContain("新しいものを上へ");
 	});
 	it("同じ1行目が既にあれば二重に写さない（行末に何か足されていても）", () => {
-		const once = appendTransferEntry(transferTemplate(), entry);
-		expect(appendTransferEntry(once, entry)).toBe(once);
+		const once = addTransferEntry(transferTemplate(), entry);
+		expect(addTransferEntry(once, entry)).toBe(once);
 		const noted = once.replace("[[競争の概論]] ✏️ 一行目", "[[競争の概論]] ✏️ 一行目 → [[別]]");
-		expect(appendTransferEntry(noted, entry)).toBe(noted);
+		expect(addTransferEntry(noted, entry)).toBe(noted);
 	});
 	it("旧形式（- [ ] / - [x]）の項目も同じものとみなす", () => {
 		const old = "# 読書メモ\n- [x] 2026-12-04 [[競争の概論]] ✏️ 一行目 → そのまま\n";
-		expect(appendTransferEntry(old, entry)).toBe(old);
+		expect(addTransferEntry(old, entry)).toBe(old);
 	});
 	it("タスクのチェックボックスにならない", () => {
 		expect(entry.startsWith("- [")).toBe(false);

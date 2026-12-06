@@ -11,7 +11,7 @@ import {
 	type ReadingState,
 } from "./core/parse";
 import {
-	appendTransferEntry,
+	addTransferEntry,
 	formatMemoLines,
 	formatTransferEntry,
 	insertMemoAfterLine,
@@ -117,7 +117,7 @@ export async function insertMemo(
 		if (dest instanceof TFile) {
 			let duplicate = false;
 			await app.vault.process(dest, (content) => {
-				const out = appendTransferEntry(content, entry);
+				const out = addTransferEntry(content, entry);
 				duplicate = out === content;
 				return out;
 			});
@@ -131,7 +131,7 @@ export async function insertMemo(
 			dir = dir ? `${dir}/${part}` : part;
 			if (!app.vault.getAbstractFileByPath(dir)) await app.vault.createFolder(dir);
 		}
-		await app.vault.create(path, appendTransferEntry(transferTemplate(), entry));
+		await app.vault.create(path, addTransferEntry(transferTemplate(), entry));
 		return { inserted: true, transfer: "done" };
 	} catch (e) {
 		console.error("[shiori] memo transfer failed", e);

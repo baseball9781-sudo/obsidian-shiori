@@ -140,7 +140,7 @@ export default class ReadingTrackerPlugin extends Plugin {
 					}
 				}
 			} catch (e) {
-				console.error("[reading-tracker] divider failed", e);
+				console.error("[shiori] divider failed", e);
 			}
 			// 行頭がメモの印の段落を「自分のメモ」の見た目にする（表示のみ。SPEC §13）
 			try {
@@ -190,7 +190,7 @@ export default class ReadingTrackerPlugin extends Plugin {
 					menu.showAtMouseEvent(evt);
 				} catch (e) {
 					// DOM拡張内の例外はコア機能へ伝播させない（SPEC §12）
-					console.error("[reading-tracker] contextmenu failed", e);
+					console.error("[shiori] contextmenu failed", e);
 				}
 			});
 		});
@@ -370,7 +370,7 @@ export default class ReadingTrackerPlugin extends Plugin {
 					: `${base}\n※このノートは追跡対象外です（Include foldersに含まれていません）`,
 			);
 		} catch (e) {
-			console.error("[reading-tracker] placeAt failed", e);
+			console.error("[shiori] placeAt failed", e);
 			new Notice("栞を置けませんでした（コンソール参照）");
 		}
 	}
@@ -459,7 +459,7 @@ export default class ReadingTrackerPlugin extends Plugin {
 			}
 			return best;
 		} catch (e) {
-			console.error("[reading-tracker] visibleBottomLine failed", e);
+			console.error("[shiori] visibleBottomLine failed", e);
 			return null;
 		}
 	}
@@ -584,7 +584,7 @@ class ReadingTrackerSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		containerEl.createEl("h3", { text: "メモ" });
+		new Setting(containerEl).setName("メモ").setHeading();
 		new Setting(containerEl)
 			.setName("メモの印")
 			.setDesc(
@@ -626,7 +626,7 @@ class ReadingTrackerSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		containerEl.createEl("h3", { text: "整理の印" });
+		new Setting(containerEl).setName("整理の印").setHeading();
 		new Setting(containerEl)
 			.setName("整理の印")
 			.setDesc(
@@ -654,12 +654,12 @@ class ReadingTrackerSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		containerEl.createEl("h3", { text: "対象ノート" });
+		new Setting(containerEl).setName("対象ノート").setHeading();
 		this.addPathEditor("Include folders", "対象にするフォルダ（Vaultルートからのパス）", "includeFolders");
 		this.addPathEditor("Exclude paths", "対象外にするフォルダまたはファイル", "excludePaths");
 
 		if (this.plugin.settings.includeFolders.length) {
-			containerEl.createEl("h3", { text: "対象件数" });
+			new Setting(containerEl).setName("対象件数").setHeading();
 			for (const folder of this.plugin.settings.includeFolders) {
 				const root = folder.replace(/^\/+|\/+$/g, "");
 				const count = this.app.vault.getMarkdownFiles().filter((file) =>

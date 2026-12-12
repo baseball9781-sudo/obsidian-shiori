@@ -3,7 +3,7 @@
 	"name": "Shiori",
 	"version": "0.2.0",
 	"minAppVersion": "1.5.0",
-	"description": "Track the reading state of notes (unread ○ / reading ◐ / read ●) with a 🔖 bookmark in the Markdown body. Made for AI-generated note pipelines.",
+	"description": "Track which notes are unread, in progress, or read by placing a bookmark in the Markdown body. Made for vaults where notes are generated or appended by AI pipelines.",
 	"author": "kudoumasaya",
 	"authorUrl": "https://github.com/baseball9781-sudo",
 	"isDesktopOnly": false

@@ -20,7 +20,7 @@ export function installStateBar(plugin: Plugin, app: App, targets: TargetStore, 
 			if (state === "reading") bar.addEventListener("click", () => void jump(view));
 			host.prepend(bar);
 		} catch (e) {
-			console.error("[reading-tracker] state bar failed", e);
+			console.error("[shiori] state bar failed", e);
 		}
 	};
 	plugin.registerEvent(app.workspace.on("file-open", () => void render()));

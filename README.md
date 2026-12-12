@@ -17,7 +17,7 @@ Everything else is derived from that. Delete the plugin's cache and nothing is l
 ## Features
 
 - **File Explorer badges**: ○ / ◐ / ● in front of tracked notes (filenames are never modified)
-- **Place bookmark anywhere**: right-click "ここに栞" in Reading View or the editor, or press `Cmd/Ctrl+Shift+B` to drop the bookmark after the last visible paragraph
+- **Place bookmark anywhere**: right-click "ここに栞" in Reading View or the editor, or run the command (assign your own hotkey, e.g. `Cmd/Ctrl+Shift+B`) to drop the bookmark after the last visible paragraph
 - **"Read up to here" divider** in Reading View at the bookmark position
 - **State chip** at the top of each tracked note — click ◐ to jump to your bookmark
 - **`reading` code block**: embed a live list of unread / in-progress notes anywhere

@@ -15,7 +15,7 @@ export function installExplorer(plugin: Plugin, app: App, targets: TargetStore):
 				else delete title.dataset.readingState;
 			}
 		} catch (e) {
-			console.error("[reading-tracker] explorer decoration failed", e);
+			console.error("[shiori] explorer decoration failed", e);
 		}
 	};
 	const schedule = () => {
@@ -24,7 +24,7 @@ export function installExplorer(plugin: Plugin, app: App, targets: TargetStore):
 			queued = true;
 			window.requestAnimationFrame(() => { queued = false; void decorate(); });
 		} catch (e) {
-			console.error("[reading-tracker] explorer scheduling failed", e);
+			console.error("[shiori] explorer scheduling failed", e);
 		}
 	};
 	try {
@@ -34,6 +34,6 @@ export function installExplorer(plugin: Plugin, app: App, targets: TargetStore):
 		plugin.register(targets.onChange(schedule));
 		schedule();
 	} catch (e) {
-		console.error("[reading-tracker] explorer setup failed", e);
+		console.error("[shiori] explorer setup failed", e);
 	}
 }

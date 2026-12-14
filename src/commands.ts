@@ -13,6 +13,7 @@ import {
 import {
 	addTransferEntry,
 	formatMemoLines,
+	formatQuoteEntry,
 	formatTransferEntry,
 	insertMemoAfterLine,
 	insertSeiriLine,
@@ -106,37 +107,66 @@ export async function insertMemo(
 	const path = opts.transferPath ? transferNotePath(opts.transferPath) : null;
 	if (!path || path === file.path) return { inserted: true, transfer: "off" };
 
+	const entry = formatTransferEntry({
+		date: localDate(),
+		title: file.basename,
+		memoLines,
+		quote,
+	});
+	return { inserted: true, transfer: await writeTransfer(app, path, entry, "firstLine") };
+}
+
+/** 転記先へ1項目を足す（無ければ途中のフォルダごと作る）。失敗は "failed" で返す */
+async function writeTransfer(
+	app: App,
+	path: string,
+	entry: string,
+	dedup: "firstLine" | "whole",
+): Promise<TransferResult> {
 	try {
-		const entry = formatTransferEntry({
-			date: localDate(),
-			title: file.basename,
-			memoLines,
-			quote,
-		});
 		const dest = app.vault.getAbstractFileByPath(path);
 		if (dest instanceof TFile) {
 			let duplicate = false;
 			await app.vault.process(dest, (content) => {
-				const out = addTransferEntry(content, entry);
+				const out = addTransferEntry(content, entry, dedup);
 				duplicate = out === content;
 				return out;
 			});
-			return { inserted: true, transfer: duplicate ? "duplicate" : "done" };
+			return duplicate ? "duplicate" : "done";
 		}
 		if (dest) throw new Error(`転記先がフォルダです: ${path}`);
-		// 途中のフォルダを作ってから新規作成
 		const parts = path.split("/").slice(0, -1);
 		let dir = "";
 		for (const part of parts) {
 			dir = dir ? `${dir}/${part}` : part;
 			if (!app.vault.getAbstractFileByPath(dir)) await app.vault.createFolder(dir);
 		}
-		await app.vault.create(path, addTransferEntry(transferTemplate(), entry));
-		return { inserted: true, transfer: "done" };
+		await app.vault.create(path, addTransferEntry(transferTemplate(), entry, dedup));
+		return "done";
 	} catch (e) {
-		console.error("[shiori] memo transfer failed", e);
-		return { inserted: true, transfer: "failed" };
+		console.error("[shiori] transfer failed", e);
+		return "failed";
 	}
+}
+
+/**
+ * 「ここを引用」: 選んだ文とひとことを、転記先の一番上に1項目として足す（SPEC §16）。
+ * 元のノートには何も書かない。リンクはノート単位（ブロック参照は使わない）。
+ */
+export async function quoteToTransfer(
+	app: App,
+	file: TFile,
+	note: string,
+	quote: string,
+	opts: { mark: string; transferPath: string },
+): Promise<TransferResult | "empty" | "self"> {
+	const path = transferNotePath(opts.transferPath);
+	if (!path) return "off";
+	if (path === file.path) return "self";
+	const link = app.fileManager.generateMarkdownLink(file, path);
+	const entry = formatQuoteEntry({ date: localDate(), link, note, quote, mark: opts.mark });
+	if (entry === "") return "empty";
+	return writeTransfer(app, path, entry, "whole");
 }
 
 /** 「整理の印」: 印の1行だけを書く。同じ行が既にあれば何もせず false（SPEC §14） */

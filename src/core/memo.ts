@@ -120,7 +120,7 @@ export function transferTemplate(): string {
 		"---",
 		"# 読書メモ",
 		"",
-		"ノートを読みながら「ここにメモ」で書いたメモの控え。1項目が1つのメモで、どのノートのどこで書いたかが分かる（新しいものを上へ）。",
+		"ノートを読みながら「ここにメモ」で書いたメモと「ここを引用」で抜き出した文の控え。1項目が1つのメモで、どのノートのどこで書いたかが分かる（新しいものを上へ）。",
 		"",
 	].join("\n");
 }
@@ -134,12 +134,20 @@ const entryCore = (line: string) => line.replace(/^- (\[.\] )?/, "");
  * 同じ1行目（日付・ノート・メモ1行目）が既にあれば、二重に写さずそのまま返す。
  * 旧形式（`- [ ] …`）の項目や、行末に何か書き足された項目も同じものとみなす。
  */
-export function addTransferEntry(existing: string, entry: string): string {
+export function addTransferEntry(
+	existing: string,
+	entry: string,
+	dedup: "firstLine" | "whole" = "firstLine",
+): string {
 	if (entry === "") return existing;
-	const core = entryCore(entry.split("\n")[0]);
 	const lines = existing.split("\n");
-	const dup = lines.some((l) => l.startsWith("- ") && entryCore(l).startsWith(core));
-	if (dup) return existing;
+	if (dedup === "whole") {
+		if (existing.includes(entry)) return existing;
+	} else {
+		const core = entryCore(entry.split("\n")[0]);
+		const dup = lines.some((l) => l.startsWith("- ") && entryCore(l).startsWith(core));
+		if (dup) return existing;
+	}
 	const first = lines.findIndex((l) => l.startsWith("- "));
 	if (first >= 0) {
 		lines.splice(first, 0, ...entry.split("\n"));
@@ -147,6 +155,41 @@ export function addTransferEntry(existing: string, entry: string): string {
 	}
 	const base = existing.replace(/\s+$/, "");
 	return base === "" ? `${entry}\n` : `${base}\n${entry}\n`;
+}
+
+export interface QuoteEntry {
+	/** YYYY-MM-DD */
+	date: string;
+	/** 元のノートへのリンク（[[名前]] など。呼び出し側で作る） */
+	link: string;
+	/** ひとこと。空なら付けない */
+	note: string;
+	/** 選んだ文 */
+	quote: string;
+	/** メモの印（設定値） */
+	mark?: string;
+}
+
+/**
+ * 「ここを引用」の1項目（SPEC.md §16）。選んだ文が空なら空文字。
+ * - YYYY-MM-DD [[元のノート]] ✏️ ひとこと
+ *   > 選んだ文（各行に >。段落の切れ目は > だけの行）
+ */
+export function formatQuoteEntry(e: QuoteEntry): string {
+	const raw = e.quote.replace(/\r\n?/g, "\n").split("\n").map((l) => l.trimEnd());
+	while (raw.length && raw[0].trim() === "") raw.shift();
+	while (raw.length && raw[raw.length - 1].trim() === "") raw.pop();
+	if (raw.length === 0) return "";
+	// 空行が続いても > だけの行は1つにする
+	const quote: string[] = [];
+	for (const l of raw) {
+		if (l.trim() === "") {
+			if (quote[quote.length - 1] !== "  >") quote.push("  >");
+		} else quote.push(`  > ${l.trim()}`);
+	}
+	const memo = formatMemoLines(e.note, e.mark ?? DEFAULT_MEMO_MARK);
+	const head = memo.length ? `- ${e.date} ${e.link} ${memo[0]}` : `- ${e.date} ${e.link}`;
+	return [head, ...memo.slice(1).map((l) => `  ${l}`), ...quote].join("\n");
 }
 
 export type SeiriKind = "plain" | "fold" | "merge";

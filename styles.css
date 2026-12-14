@@ -66,3 +66,14 @@
 	gap: 0.5em;
 	margin-top: 0.75em;
 }
+
+/* 「ここを引用」の入力欄の上に出す、引用する文の確認 */
+.shiori-quote-preview {
+	margin: 0 0 0.75em;
+	padding: 0.25em 0.75em;
+	border-left: 3px solid var(--interactive-accent);
+	color: var(--text-muted);
+	max-height: 8em;
+	overflow-y: auto;
+	white-space: pre-wrap;
+}

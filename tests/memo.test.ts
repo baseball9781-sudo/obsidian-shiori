@@ -3,6 +3,7 @@ import { computeState } from "../src/core/parse";
 import {
 	addTransferEntry,
 	formatMemoLines,
+	formatQuoteEntry,
 	formatTransferEntry,
 	insertMemoAfterLine,
 	insertSeiriLine,
@@ -170,5 +171,44 @@ describe("整理の印（SPEC §14）", () => {
 	it("同じ行が既にあればnull（別の種類の行は別扱い）", () => {
 		expect(insertSeiriLine("本文\n\n整理\n", "整理")).toBeNull();
 		expect(insertSeiriLine("本文\n\n整理\n", "整理 たたむ")).not.toBeNull();
+	});
+});
+
+describe("ここを引用（SPEC §16）", () => {
+	const base = { date: "2026-12-15", link: "[[競争の概論]]", mark: "✏️ 📝 ✍️" };
+	it("ひとことと引用", () => {
+		expect(formatQuoteEntry({ ...base, note: "ここ大事", quote: "一行目\n二行目" })).toBe(
+			"- 2026-12-15 [[競争の概論]] ✏️ ここ大事\n  > 一行目\n  > 二行目",
+		);
+	});
+	it("ひとことが空なら ✏️ を付けない", () => {
+		expect(formatQuoteEntry({ ...base, note: "  ", quote: "文" })).toBe(
+			"- 2026-12-15 [[競争の概論]]\n  > 文",
+		);
+	});
+	it("前後の空行を落とし、途中の空行は > だけの行1つにする", () => {
+		expect(formatQuoteEntry({ ...base, note: "", quote: "\n\na\n\n\nb\n\n" })).toBe(
+			"- 2026-12-15 [[競争の概論]]\n  > a\n  >\n  > b",
+		);
+	});
+	it("引用が空なら空文字", () => {
+		expect(formatQuoteEntry({ ...base, note: "x", quote: " \n " })).toBe("");
+	});
+	it("ひとことが複数行なら2行目以降は字下げ", () => {
+		expect(formatQuoteEntry({ ...base, note: "a\nb", quote: "q" })).toBe(
+			"- 2026-12-15 [[競争の概論]] ✏️ a\n  ✏️ b\n  > q",
+		);
+	});
+	it("転記先の最初の項目の直前に入り、同じ引用は二重に写さない", () => {
+		const e = formatQuoteEntry({ ...base, note: "", quote: "文" });
+		const prev = "# 読書メモ\n\n- 2026-12-14 [[古い]] ✏️ a\n";
+		const once = addTransferEntry(prev, e, "whole");
+		expect(once).toBe(`# 読書メモ\n\n${e}\n- 2026-12-14 [[古い]] ✏️ a\n`);
+		expect(addTransferEntry(once, e, "whole")).toBe(once);
+	});
+	it("ひとことの無い引用は、同じ日・同じノートのメモと重複扱いにしない", () => {
+		const memo = "# 読書メモ\n\n- 2026-12-15 [[競争の概論]] ✏️ メモ\n";
+		const e = formatQuoteEntry({ ...base, note: "", quote: "別の文" });
+		expect(addTransferEntry(memo, e, "whole")).not.toBe(memo);
 	});
 });

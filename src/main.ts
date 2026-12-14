@@ -37,6 +37,7 @@ import {
 	addSeiriMark,
 	excludeFromTracking,
 	insertMemo,
+	quoteToTransfer,
 	markAsRead,
 	markAsUnread,
 	placeBookmarkAfter,
@@ -92,6 +93,12 @@ export default class ReadingTrackerPlugin extends Plugin {
 		el: HTMLElement;
 		ctx: MarkdownPostProcessorContext;
 	}[] = [];
+
+	/**
+	 * Reading View で最後に選ばれた文（SPEC §16）。コマンドパレット等に
+	 * フォーカスが移ると選択が消えるので、ここに控えておく。
+	 */
+	private lastPreviewSelection: { path: string; text: string } | null = null;
 
 	async onload() {
 		await this.loadSettings();
@@ -160,14 +167,33 @@ export default class ReadingTrackerPlugin extends Plugin {
 
 			el.addEventListener("contextmenu", (evt: MouseEvent) => {
 				try {
-					// テキスト選択中はコピー等の既定動作を優先
+					const file0 = this.app.vault.getFileByPath(ctx.sourcePath);
+					// 文を選んでいるときは「ここを引用」とコピー
 					const sel = window.getSelection();
-					if (sel && !sel.isCollapsed) return;
+					if (sel && !sel.isCollapsed) {
+						const text = sel.toString();
+						if (!(file0 instanceof TFile) || text.trim() === "") return;
+						const menu = new Menu();
+						menu.addItem((item) =>
+							item
+								.setTitle("ここを引用")
+								.setIcon("quote")
+								.onClick(() => this.openQuote(file0, text)),
+						);
+						menu.addItem((item) =>
+							item
+								.setTitle("コピー")
+								.setIcon("copy")
+								.onClick(() => void navigator.clipboard.writeText(text)),
+						);
+						menu.showAtMouseEvent(evt);
+						return;
+					}
 
 					const info = ctx.getSectionInfo(el);
 					if (!info) return;
 
-					const file = this.app.vault.getFileByPath(ctx.sourcePath);
+					const file = file0;
 					if (!(file instanceof TFile)) return;
 
 					// 「その場」= クリックした行。逆引きできなければ段落末尾
@@ -195,11 +221,42 @@ export default class ReadingTrackerPlugin extends Plugin {
 			});
 		});
 
+		// --- Reading View の選択を控える（「ここを引用」用） ------------
+		this.registerDomEvent(document, "selectionchange", () => {
+			try {
+				const sel = window.getSelection();
+				const node = sel?.anchorNode ?? null;
+				const el = node instanceof Element ? node : node?.parentElement;
+				const preview = el?.closest(".markdown-preview-view");
+				if (!preview) return; // 入力欄などへ移っただけなら控えを残す
+				const text = sel && !sel.isCollapsed ? sel.toString() : "";
+				const view = this.app.workspace
+					.getLeavesOfType("markdown")
+					.map((l) => l.view)
+					.find((v) => v instanceof MarkdownView && v.containerEl.contains(preview));
+				this.lastPreviewSelection =
+					text.trim() !== "" && view instanceof MarkdownView && view.file
+						? { path: view.file.path, text }
+						: null;
+			} catch (e) {
+				console.error("[shiori] selection tracking failed", e);
+			}
+		});
+
 		// --- 編集画面の右クリック --------------------------------------
 		this.registerEvent(
 			this.app.workspace.on("editor-menu", (menu, editor, view) => {
 				const file = view.file;
 				if (!file) return;
+				if (editor.somethingSelected()) {
+					const text = editor.getSelection();
+					menu.addItem((item) =>
+						item
+							.setTitle("ここを引用")
+							.setIcon("quote")
+							.onClick(() => this.openQuote(file, text)),
+					);
+				}
 				menu.addItem((item) =>
 					item
 						.setTitle("ここに栞")
@@ -258,6 +315,21 @@ export default class ReadingTrackerPlugin extends Plugin {
 					} else {
 						this.openMemo(view.file, line);
 					}
+				}
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "quote-here",
+			name: "ここを引用",
+			checkCallback: (checking) => {
+				const view =
+					this.app.workspace.getActiveViewOfType(MarkdownView);
+				if (!view?.file) return false;
+				if (!checking) {
+					const text = this.selectedText(view);
+					if (text === "") new Notice("引用したい文を選んでください");
+					else this.openQuote(view.file, text);
 				}
 				return true;
 			},
@@ -415,6 +487,71 @@ export default class ReadingTrackerPlugin extends Plugin {
 				new Notice("メモを差し込めませんでした（コンソール参照）");
 			}
 		}).open();
+	}
+
+	/** いま選ばれている文。編集画面はエディタの選択、Reading View は画面の選択か直前の控え */
+	private selectedText(view: MarkdownView): string {
+		if (view.getMode() === "source") return view.editor.getSelection();
+		const sel = window.getSelection();
+		if (sel && !sel.isCollapsed && sel.anchorNode && view.containerEl.contains(sel.anchorNode)) {
+			const text = sel.toString();
+			if (text.trim() !== "") return text;
+		}
+		const last = this.lastPreviewSelection;
+		return last && last.path === view.file?.path ? last.text : "";
+	}
+
+	/**
+	 * 「ここを引用」: ひとことを聞いて、選んだ文を転記先の一番上へ足す（SPEC §16）。
+	 * 元のノートには何も書かない。転記がオフなら設定を促すだけ。
+	 */
+	private openQuote(file: TFile, text: string) {
+		if (text.trim() === "") {
+			new Notice("引用したい文を選んでください");
+			return;
+		}
+		const path = this.settings.memoTransferPath.trim();
+		if (!this.settings.memoTransferEnabled || path === "") {
+			new Notice(
+				"「ここを引用」は、メモの転記先に書きます。設定 → Shiori →「メモを転記する」をオンにして、転記先のノートを指定してください",
+				8000,
+			);
+			return;
+		}
+		const preview = text.trim().length > 200 ? `${text.trim().slice(0, 200)}…` : text.trim();
+		new MemoModal(
+			this.app,
+			async (note) => {
+				try {
+					const r = await quoteToTransfer(this.app, file, note, text, {
+						mark: this.memoMark(),
+						transferPath: path,
+					});
+					new Notice(
+						r === "done"
+							? `引用を ${path} に写しました`
+							: r === "duplicate"
+								? "同じ引用が転記先にあるため、写しませんでした"
+								: r === "self"
+									? "転記先のノート自身からは引用できません"
+									: r === "failed"
+										? "転記先への書き込みに失敗しました（コンソール参照）"
+										: "引用したい文を選んでください",
+					);
+				} catch (e) {
+					console.error("[shiori] quote failed", e);
+					new Notice("引用できませんでした（コンソール参照）");
+				}
+			},
+			{
+				title: "ここを引用",
+				placeholder: "ひとこと（空でもよい）",
+				submitText: "写す",
+				rows: 2,
+				allowEmpty: true,
+				preview,
+			},
+		).open();
 	}
 
 	/** 「整理の印」: 印の1行だけを書く。処理は実行しない（SPEC §14） */
@@ -603,7 +740,7 @@ class ReadingTrackerSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("メモを転記する")
 			.setDesc(
-				"オンにすると、「ここにメモ」のたびに下のノートの末尾へ、日付・元ノートへのリンク・直前の文の引用つきで1項目を追記します。",
+				"オンにすると、「ここにメモ」のたびに下のノートの一番上へ、日付・元ノートへのリンク・直前の文の引用つきで1項目を足します（新しいものが上）。「ここを引用」も、選んだ文をこのノートへ写します。",
 			)
 			.addToggle((toggle) =>
 				toggle

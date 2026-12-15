@@ -1,7 +1,7 @@
 {
 	"id": "shiori",
 	"name": "Shiori",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"minAppVersion": "1.5.0",
 	"description": "Track which notes are unread, in progress, or read by placing a bookmark in the Markdown body. Made for vaults where notes are generated or appended by AI pipelines.",
 	"author": "kudoumasaya",

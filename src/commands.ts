@@ -59,7 +59,7 @@ export async function excludeFromTracking(
 	app: App,
 	file: TFile,
 ): Promise<void> {
-	await app.fileManager.processFrontMatter(file, (fm) => {
+	await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
 		fm["reading-track"] = false;
 	});
 }

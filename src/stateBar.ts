@@ -14,9 +14,7 @@ export function installStateBar(plugin: Plugin, app: App, targets: TargetStore, 
 			if (!state) return;
 			const host = view.containerEl.querySelector<HTMLElement>(".view-content");
 			if (!host) return;
-			const bar = document.createElement("div");
-			bar.className = `reading-tracker-state${state === "reading" ? " is-reading" : ""}`;
-			bar.textContent = labels[state];
+			const bar = createDiv({ cls: `reading-tracker-state${state === "reading" ? " is-reading" : ""}`, text: labels[state] });
 			if (state === "reading") bar.addEventListener("click", () => void jump(view));
 			host.prepend(bar);
 		} catch (e) {

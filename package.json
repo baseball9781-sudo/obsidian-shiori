@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-reading-tracker",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "Reading state tracker (unread / reading / read) for AI-generated Obsidian notes",
 	"main": "main.js",
 	"scripts": {
@@ -12,7 +12,6 @@
 	},
 	"devDependencies": {
 		"@types/node": "^20.0.0",
-		"builtin-modules": "^3.3.0",
 		"esbuild": "^0.21.0",
 		"obsidian": "latest",
 		"tslib": "^2.6.0",

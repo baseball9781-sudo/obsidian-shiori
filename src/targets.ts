@@ -36,7 +36,7 @@ export class TargetStore {
 	}
 
 	isTarget(file: TFile): boolean {
-		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+		const fm: Record<string, unknown> | undefined = this.app.metadataCache.getFileCache(file)?.frontmatter;
 		const override = fm?.["reading-track"];
 		if (override === false || override === "false") return false;
 		if (override === true || override === "true") return true;

@@ -133,14 +133,12 @@ export default class ReadingTrackerPlugin extends Plugin {
 		this.registerMarkdownPostProcessor(async (el, ctx) => {
 			// Reading Viewの有効栞を、表記モードにかかわらず区切り線で示す。
 			try {
-				const file = this.app.vault.getFileByPath(ctx.sourcePath);
+				const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
 				if (file instanceof TFile && await this.targets.state(file) === "reading") {
 					const info = ctx.getSectionInfo(el);
 					const bookmark = effectiveBookmark(await this.app.vault.cachedRead(file));
 					if (info && bookmark && bookmark.line >= info.lineStart && bookmark.line <= info.lineEnd && !el.querySelector(".reading-tracker-divider")) {
-						const divider = document.createElement("div");
-						divider.className = "reading-tracker-divider";
-						divider.textContent = "ここまで読んだ";
+						const divider = createDiv({ cls: "reading-tracker-divider", text: "ここまで読んだ" });
 						const visibleToken = Array.from(el.querySelectorAll<HTMLElement>("p, li, div")).find((node) => node.textContent?.trim() === "🔖");
 						if (visibleToken) visibleToken.replaceWith(divider);
 						else el.append(divider);
@@ -167,7 +165,7 @@ export default class ReadingTrackerPlugin extends Plugin {
 
 			el.addEventListener("contextmenu", (evt: MouseEvent) => {
 				try {
-					const file0 = this.app.vault.getFileByPath(ctx.sourcePath);
+					const file0 = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
 					// 文を選んでいるときは「ここを引用」とコピー
 					const sel = window.getSelection();
 					if (sel && !sel.isCollapsed) {
@@ -629,7 +627,7 @@ export default class ReadingTrackerPlugin extends Plugin {
 		this.settings = Object.assign(
 			{},
 			DEFAULT_SETTINGS,
-			await this.loadData(),
+			(await this.loadData()) as Partial<ReadingTrackerSettings> | null,
 		);
 	}
 

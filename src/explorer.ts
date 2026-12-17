@@ -6,7 +6,7 @@ export function installExplorer(plugin: Plugin, app: App, targets: TargetStore):
 	const decorate = async () => {
 		try {
 			for (const title of Array.from(document.querySelectorAll<HTMLElement>(".nav-file-title"))) {
-				const owner = title.closest("[data-path]") as HTMLElement | null;
+				const owner = title.closest<HTMLElement>("[data-path]");
 				const path = title.dataset.path ?? owner?.dataset.path;
 				if (!path) continue;
 				const file = app.vault.getAbstractFileByPath(path);

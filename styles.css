@@ -45,6 +45,15 @@
 .reading-tracker-state.is-reading {
 	cursor: pointer;
 }
+/* 携帯の新しいデザイン: 浮いているヘッダーの、左右のボタンの間に置く */
+.view-header > .reading-tracker-state.is-in-header {
+	margin: auto;
+	align-self: center;
+	flex: 0 0 auto;
+	padding: 4px 12px;
+	border-radius: var(--radius-l);
+	box-shadow: var(--shadow-s);
+}
 
 /* 自分のメモ（行頭がメモの印の段落。Reading View） */
 .shiori-memo {

@@ -70,7 +70,9 @@ Everything else is derived from that. Delete the plugin's cache and nothing is l
 If you used the earlier test build named **Reading Tracker**, turn it off first — running both registers the `reading` code block twice.
 
 
-Not yet in the community plugin directory. Until then:
+In Obsidian, open **Settings → Community plugins → Browse**, search for **Shiori**, then install and enable it.
+
+Other ways:
 
 - **BRAT**: add `baseball9781-sudo/obsidian-shiori` in the BRAT plugin
 - **Manual**: copy `manifest.json`, `main.js`, `styles.css` into `<vault>/.obsidian/plugins/shiori/`
